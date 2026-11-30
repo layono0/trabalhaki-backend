@@ -15,10 +15,12 @@ import com.trabalhaki.backend.repository.ConversationRepository;
 import com.trabalhaki.backend.repository.JobMatchRepository;
 import com.trabalhaki.backend.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Optional;
 
 @Service
 @RequiredArgsConstructor
@@ -28,6 +30,8 @@ public class ChatService {
     private final ChatMessageRepository chatMessageRepository;
     private final JobMatchRepository jobMatchRepository;
     private final UserRepository userRepository;
+    private final ContentModerationService contentModerationService;
+    private final Optional<SimpMessagingTemplate> messagingTemplate;
 
     @Transactional(readOnly = true)
     public ConversationResponse getConversation(String userEmail, Long matchId) {
@@ -59,6 +63,8 @@ public class ChatService {
             throw new BusinessRuleException("A empresa responsável deve iniciar a conversa após o Match antes do candidato responder.");
         }
 
+        contentModerationService.assertClean(request.content(), "mensagem");
+
         ChatMessage message = ChatMessage.builder()
                 .conversation(conversation)
                 .sender(user)
@@ -67,7 +73,68 @@ public class ChatService {
                 .build();
 
         ChatMessage savedMessage = chatMessageRepository.save(message);
-        return mapToMessageResponse(savedMessage);
+        ConversationResponse.ChatMessageResponse response = mapToMessageResponse(savedMessage);
+        broadcastMessage(matchId, response);
+        return response;
+    }
+
+    @Transactional(readOnly = true)
+    public User assertUserInMatch(String userEmail, Long matchId) {
+        User user = getUserByEmail(userEmail);
+        JobMatch match = getMatch(matchId);
+        validateParticipant(user, match);
+        return user;
+    }
+
+    @Transactional(readOnly = true)
+    public void assertCallsAllowed(String userEmail, Long matchId) {
+        assertUserInMatch(userEmail, matchId);
+        JobMatch match = getMatch(matchId);
+        Conversation conversation = conversationRepository.findByMatch(match).orElse(null);
+        boolean hasAnyMessage = conversation != null
+                && !chatMessageRepository.findByConversationOrderByCreatedAtAsc(conversation).isEmpty();
+        if (!hasAnyMessage) {
+            throw new BusinessRuleException(
+                    "Chamadas de áudio e vídeo só podem ser iniciadas após a primeira mensagem da empresa."
+            );
+        }
+    }
+
+    @Transactional
+    public ConversationResponse.ChatMessageResponse saveCallSystemEvent(
+            String userEmail,
+            Long matchId,
+            String eventText
+    ) {
+        User user = assertUserInMatch(userEmail, matchId);
+        JobMatch match = getMatch(matchId);
+        Conversation conversation = getOrCreateConversation(match);
+
+        ChatMessage message = ChatMessage.builder()
+                .conversation(conversation)
+                .sender(user)
+                .senderRole(user.getRole())
+                .text(eventText)
+                .build();
+
+        ChatMessage savedMessage = chatMessageRepository.save(message);
+        ConversationResponse.ChatMessageResponse response = mapToMessageResponse(savedMessage);
+        broadcastMessage(matchId, response);
+        return response;
+    }
+
+    @Transactional(readOnly = true)
+    public String resolveSenderDisplayName(User user, Long matchId) {
+        JobMatch match = getMatch(matchId);
+        return user.getRole() == Role.COMPANY
+                ? match.getCompany().getName()
+                : match.getCandidate().getName();
+    }
+
+    private void broadcastMessage(Long matchId, ConversationResponse.ChatMessageResponse payload) {
+        messagingTemplate.ifPresent(template ->
+                template.convertAndSend("/topic/matches/" + matchId + "/messages", payload)
+        );
     }
 
     private User getUserByEmail(String email) {

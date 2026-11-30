@@ -2,6 +2,7 @@ package com.trabalhaki.backend.controller;
 
 import com.trabalhaki.backend.dto.process.AdvanceProcessRequest;
 import com.trabalhaki.backend.dto.process.SelectionProcessResponse;
+import com.trabalhaki.backend.service.ContentModerationService;
 import com.trabalhaki.backend.service.SelectionProcessService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
@@ -24,6 +25,7 @@ import java.util.Map;
 public class SelectionProcessController {
 
     private final SelectionProcessService selectionProcessService;
+    private final ContentModerationService contentModerationService;
 
     @GetMapping
     @Operation(summary = "Obter status atual e histórico completo de etapas do processo seletivo do match")
@@ -51,6 +53,9 @@ public class SelectionProcessController {
             @PathVariable Long matchId,
             @RequestBody(required = false) Map<String, String> body) {
         String reason = body != null ? body.get("reason") : null;
+        if (reason != null && !reason.isBlank()) {
+            contentModerationService.assertClean(reason, "motivo");
+        }
         return ResponseEntity.ok(selectionProcessService.candidateWithdraw(userDetails.getUsername(), matchId, reason));
     }
 }

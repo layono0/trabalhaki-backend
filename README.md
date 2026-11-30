@@ -5,7 +5,7 @@ API REST central da plataforma **Trabalhaki**, construída em **Java 21** com **
 [![Java](https://img.shields.io/badge/Java-21-12152E?style=flat-square)](https://openjdk.org/)
 [![Spring Boot](https://img.shields.io/badge/Spring%20Boot-4.1.1-0F6B3A?style=flat-square)](https://spring.io/projects/spring-boot)
 [![MariaDB](https://img.shields.io/badge/MariaDB%20%2F%20H2-JPA%20%2F%20Hibernate-393BE7?style=flat-square)](https://mariadb.org/)
-[![Tests](https://img.shields.io/badge/JUnit%205-23%20testes%20aprovados-0F6B3A?style=flat-square)](https://junit.org/junit5/)
+[![Tests](https://img.shields.io/badge/JUnit%205-40%20testes%20aprovados-0F6B3A?style=flat-square)](https://junit.org/junit5/)
 
 ---
 
@@ -68,6 +68,8 @@ O serviço `MatchingAlgorithmService` calcula uma pontuação determinística e 
 | **Recomendações** | `GET /recommendations/jobs`, `GET /recommendations/candidates` | Ranqueamento ordenado por compatibilidade com filtros (modalidade, estado, salário mínimo, paginação) |
 | **Interesses & Passes** | `POST /likes/candidate/job/{jobId}`, `GET /likes/candidate/my`, `POST /likes/company/job/{jobId}/candidate/{candidateId}`, `POST/DELETE .../pass` | Demonstração unilateral, detecção de match recíproco e descarte reversível |
 | **Matches & Chat** | `GET /matches`, `GET /matches/{id}`, `GET /matches/{matchId}/chat`, `POST /matches/{matchId}/chat/messages` | Matches com snapshots congelados e chat (primeira mensagem exclusiva da empresa) |
+| **Competências (Tags)** | `GET /skills/search?q=...`, `POST /skills/resolve` | Autocomplete com sinônimos (`JS → JavaScript`), similaridade e criação automática |
+| **Tempo Real (STOMP/WS)** | `ws://localhost:8080/ws` (`/app/matches/{id}/chat`, `/typing`, `/call`) | Mensagens ao vivo, indicador de digitação e sinalização WebRTC (áudio/vídeo) |
 | **Processo Seletivo** | `GET /matches/{matchId}/process`, `PATCH /matches/{matchId}/process/advance`, `POST /matches/{matchId}/process/withdraw` | Avanço de etapas (`MATCHED`, `IN_REVIEW`, `INTERVIEW`, `APPROVED`, `REJECTED`, `WITHDRAWN`) com auditoria |
 | **Arquivos** | `GET /files/{filename}` | Servir imagens validadas (máx. 3 MB, checagem de magic bytes e proteção contra path traversal) |
 
@@ -92,17 +94,26 @@ O serviço `MatchingAlgorithmService` calcula uma pontuação determinística e 
 # 3. Acessar console web do banco H2 (quando perfil h2 estiver ativo)
 # http://localhost:8080/h2-console
 
-# 4. Executar a suíte completa de testes automatizados (23 testes)
+# 4. Executar a suíte completa de testes automatizados (40 testes)
 ./mvnw test
 ```
 
 ---
 
+## Como Testar Localmente os Novos Recursos
+
+1. **Sinônimos e Normalização Semântica de Tags:**
+   - Faça `GET http://localhost:8080/api/v1/skills/search?q=JS` → retorna `canonicalName: "JavaScript"` com `matchedAlias: "JS"`.
+   - Faça `POST /api/v1/skills/resolve` com `{"skills": ["ReactJS", "SAC", "Nova Skill"]}` → unifica sinônimos e cria tags inéditas automaticamente.
+2. **Filtro Anti-Xingamento (`PROFANITY_DETECTED`):**
+   - Envie `POST /api/v1/jobs` ou `POST /api/v1/matches/{id}/chat/messages` com `p.u.t.a` ou `c@r@lh0`: a API retorna HTTP `400` com `code: "PROFANITY_DETECTED"`.
+   - Termos legítimos como `computador`, `análise`, `assistente`, `classificação`, `especialista` e `documentação` passam normalmente via *whitelist*.
+3. **Chat em Tempo Real & WebRTC (WebSocket STOMP):**
+   - Conecte duas sessões (ex.: Portal Web + App Flutter ou duas abas) em `ws://localhost:8080/ws` enviando `Authorization: Bearer <JWT>`.
+   - Após a primeira mensagem da empresa, inicie uma chamada de voz ou vídeo; os eventos de início, recusa e duração ficam auditados no histórico do chat.
+
+---
+
 ## Qualidade e Testes Automatizados
 
-- **23/23 testes aprovados** via `./mvnw test`:
-  - `AuthControllerTest` (8 testes): login, senha inválida, cadastro candidato/empresa, rejeição de CNPJ inválido, validação de campos em branco, refresh token e `/auth/me`.
-  - `JobAndMatchBusinessRulesTest` (5 testes): limite de 3 vagas no plano gratuito, match recíproco com snapshots, remoção de vaga encerrada das curtidas, cálculo determinístico do score e filtros/paginação.
-  - `EmployerPortalIntegrationTest` (4 testes): fila de interessados, descarte/desfazer descarte, chat iniciado pela empresa, etapas seletivas e gestão de membros.
-  - `FileUploadTest` (5 testes): upload JPEG válido, bloqueio de magic bytes falsos, arquivo vazio, limite de 3 MB e proteção contra path traversal.
-  - `BackendApplicationTests` (1 teste): carga íntegra do contexto Spring Boot.
+- **40/40 testes aprovados** via `./mvnw test` (incluindo `SkillNormalizationAndMatchingTest`, `ContentModerationTest`, `RealtimeChatAndCallSignalingTest`, `OpenApiDocsTest`, `CertificateVerificationIntegrationTest` e toda a suíte original).

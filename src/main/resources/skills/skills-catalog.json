@@ -1,0 +1,207 @@
+[
+  {
+    "canonicalName": "Java",
+    "category": "TECH",
+    "aliases": ["Java 17", "Java 21", "Java SE", "Java EE", "Jakarta EE", "Desenvolvimento Java", "Programacao Java"]
+  },
+  {
+    "canonicalName": "Spring Boot",
+    "category": "TECH",
+    "aliases": ["Spring", "Spring Framework", "Spring MVC", "Spring Data", "Spring Security", "SpringBoot"]
+  },
+  {
+    "canonicalName": "JavaScript",
+    "category": "TECH",
+    "aliases": ["JS", "ECMAScript", "ES6", "ES6+", "Java Script", "Vanilla JS"]
+  },
+  {
+    "canonicalName": "TypeScript",
+    "category": "TECH",
+    "aliases": ["TS", "Type Script", "TSX"]
+  },
+  {
+    "canonicalName": "React",
+    "category": "TECH",
+    "aliases": ["ReactJS", "React.js", "React 18", "React 19", "Frontend React", "Front-end React", "React Native Web"]
+  },
+  {
+    "canonicalName": "Flutter",
+    "category": "TECH",
+    "aliases": ["Dart", "Flutter Mobile", "Flutter/Dart", "Desenvolvimento Flutter", "App Flutter"]
+  },
+  {
+    "canonicalName": "Python",
+    "category": "TECH",
+    "aliases": ["Python 3", "Py", "Flask", "Django", "FastAPI", "Programacao Python"]
+  },
+  {
+    "canonicalName": "Node.js",
+    "category": "TECH",
+    "aliases": ["Node", "NodeJS", "Express", "Express.js", "NestJS", "Backend Node"]
+  },
+  {
+    "canonicalName": "HTML e CSS",
+    "category": "TECH",
+    "aliases": ["HTML", "HTML5", "CSS", "CSS3", "Tailwind", "Tailwind CSS", "Bootstrap", "SASS", "SCSS", "Maquetacao Web"]
+  },
+  {
+    "canonicalName": "SQL e Bancos de Dados",
+    "category": "TECH",
+    "aliases": ["SQL", "MySQL", "MariaDB", "PostgreSQL", "Postgres", "SQL Server", "Oracle SQL", "Banco de Dados", "BD Relacional", "Modelagem de Dados"]
+  },
+  {
+    "canonicalName": "Git e GitHub",
+    "category": "TECH",
+    "aliases": ["Git", "GitHub", "GitLab", "Bitbucket", "Controle de Versao", "Versionamento"]
+  },
+  {
+    "canonicalName": "C# e .NET",
+    "category": "TECH",
+    "aliases": ["C#", "CSharp", "C Sharp", ".NET", "DotNet", "ASP.NET", "ASP.NET Core"]
+  },
+  {
+    "canonicalName": "APIs REST",
+    "category": "TECH",
+    "aliases": ["REST", "RESTful", "REST API", "API", "Integracao de APIs", "Web Services", "Swagger", "OpenAPI", "JSON"]
+  },
+  {
+    "canonicalName": "Docker e Containers",
+    "category": "TECH",
+    "aliases": ["Docker", "Docker Compose", "Containers", "Kubernetes", "K8s", "DevOps"]
+  },
+  {
+    "canonicalName": "AWS",
+    "category": "TECH",
+    "aliases": ["Amazon Web Services", "AWS Cloud", "Cloud AWS"]
+  },
+  {
+    "canonicalName": "Microservices",
+    "category": "TECH",
+    "aliases": ["Microsservicos", "Microsserviços", "Arquitetura de Microsservicos"]
+  },
+  {
+    "canonicalName": "C++",
+    "category": "TECH",
+    "aliases": ["CPP", "C Plus Plus", "Linguagem C++"]
+  },
+  {
+    "canonicalName": "Suporte Técnico de TI",
+    "category": "TECH",
+    "aliases": ["Help Desk", "Service Desk", "Suporte TI", "Manutencao de Computadores", "Hardware", "Redes", "Infraestrutura TI", "Suporte N1", "Suporte N2"]
+  },
+  {
+    "canonicalName": "Análise de Dados",
+    "category": "DATA",
+    "aliases": ["Data Analytics", "BI", "Business Intelligence", "Power BI", "PowerBI", "Tableau", "Looker", "Dashboards", "Indicadores", "KPIs"]
+  },
+  {
+    "canonicalName": "Excel Avançado",
+    "category": "DATA",
+    "aliases": ["Excel", "Planilhas", "Google Sheets", "PROCV", "Tabela Dinamica", "Macros", "VBA", "Microsoft Excel"]
+  },
+  {
+    "canonicalName": "UI/UX Design",
+    "category": "DESIGN",
+    "aliases": ["UX", "UI", "UX/UI", "Figma", "Prototipacao", "Prototipagem", "Design de Interfaces", "Experiencia do Usuario", "Product Design"]
+  },
+  {
+    "canonicalName": "Design Gráfico",
+    "category": "DESIGN",
+    "aliases": ["Photoshop", "Illustrator", "CorelDraw", "Canva", "Identidade Visual", "Criacao de Artes", "Designer", "Adobe Creative Cloud"]
+  },
+  {
+    "canonicalName": "Edição de Vídeo",
+    "category": "DESIGN",
+    "aliases": ["Premiere", "Adobe Premiere", "After Effects", "CapCut", "DaVinci Resolve", "Audiovisual", "Motion Design"]
+  },
+  {
+    "canonicalName": "Pacote Office",
+    "category": "ADMIN",
+    "aliases": ["Microsoft Office", "Office 365", "Word", "PowerPoint", "Informatica Basica", "Google Workspace", "LibreOffice"]
+  },
+  {
+    "canonicalName": "Rotinas Administrativas",
+    "category": "ADMIN",
+    "aliases": ["Administracao", "Auxiliar Administrativo", "Assistente Administrativo", "Organizacao de Documentos", "Arquivo", "Backoffice", "Back-office"]
+  },
+  {
+    "canonicalName": "Financeiro e Contabilidade",
+    "category": "ADMIN",
+    "aliases": ["Contas a Pagar", "Contas a Receber", "Fluxo de Caixa", "Conciliacao Bancaria", "Faturamento", "Emissao de Nota Fiscal", "NF-e", "Fiscal", "Contabil"]
+  },
+  {
+    "canonicalName": "Recursos Humanos e DP",
+    "category": "ADMIN",
+    "aliases": ["RH", "DP", "Departamento Pessoal", "Recrutamento e Selecao", "Folha de Pagamento", "Admissao", "Ponto Eletronico", "Gestao de Pessoas"]
+  },
+  {
+    "canonicalName": "Metodologias Ágeis",
+    "category": "ADMIN",
+    "aliases": ["Scrum", "Kanban", "Agile", "Gestao Agil", "Jira", "Trello", "Sprints", "Product Owner", "Scrum Master"]
+  },
+  {
+    "canonicalName": "Atendimento ao Cliente",
+    "category": "SERVICE",
+    "aliases": ["SAC", "Suporte ao Cliente", "Atendimento ao Publico", "Customer Support", "Customer Success", "Recepcao", "Pos-venda", "Pos Venda", "Chat e WhatsApp"]
+  },
+  {
+    "canonicalName": "Vendas e Negociação",
+    "category": "SALES",
+    "aliases": ["Vendas", "Comercial", "Prospeccao", "Fechamento de Vendas", "Consultor de Vendas", "Vendedor", "Varejo", "CRM", "B2B", "B2C", "Inside Sales"]
+  },
+  {
+    "canonicalName": "Marketing Digital",
+    "category": "SALES",
+    "aliases": ["Redes Sociais", "Social Media", "Trafego Pago", "Meta Ads", "Google Ads", "SEO", "Copywriting", "Gestao de Instagram", "Conteudo Digital"]
+  },
+  {
+    "canonicalName": "Operação de Caixa",
+    "category": "SALES",
+    "aliases": ["Caixa", "Operador de Caixa", "PDV", "Frente de Caixa", "Fechamento de Caixa", "Maquininha"]
+  },
+  {
+    "canonicalName": "Logística e Estoque",
+    "category": "SERVICE",
+    "aliases": ["Estoque", "Estoquista", "Almoxarifado", "Separacao de Pedidos", "Expedicao", "Conferencia de Mercadorias", "Inventario", "Empilhadeira", "Reposicao"]
+  },
+  {
+    "canonicalName": "Cozinha e Gastronomia",
+    "category": "SERVICE",
+    "aliases": ["Cozinheiro", "Auxiliar de Cozinha", "Manipulacao de Alimentos", "Chapeiro", "Confeitaria", "Padaria", "Copa", "Barista", "Garcom"]
+  },
+  {
+    "canonicalName": "Motorista e Entregas",
+    "category": "SERVICE",
+    "aliases": ["CNH B", "CNH A", "CNH D", "Entregador", "Motoboy", "Motorista", "Direcao Defensiva", "Roteirizacao"]
+  },
+  {
+    "canonicalName": "Limpeza e Conservação",
+    "category": "SERVICE",
+    "aliases": ["Servicos Gerais", "Zeladoria", "Higienizacao", "Auxiliar de Limpeza", "Organizacao de Ambiente"]
+  },
+  {
+    "canonicalName": "Inglês",
+    "category": "SOFT_SKILLS",
+    "aliases": ["Ingles Basico", "Ingles Intermediario", "Ingles Avancado", "Ingles Fluente", "English", "Leitura Tecnica em Ingles"]
+  },
+  {
+    "canonicalName": "Espanhol",
+    "category": "SOFT_SKILLS",
+    "aliases": ["Espanhol Basico", "Espanhol Intermediario", "Espanhol Avancado", "Spanish"]
+  },
+  {
+    "canonicalName": "Comunicação",
+    "category": "SOFT_SKILLS",
+    "aliases": ["Boa Comunicacao", "Comunicacao Assertiva", "Oratoria", "Escrita Profissional", "Relacionamento Interpessoal"]
+  },
+  {
+    "canonicalName": "Trabalho em Equipe",
+    "category": "SOFT_SKILLS",
+    "aliases": ["Colaboracao", "Espirito de Equipe", "Proatividade", "Empatia", "Adaptabilidade"]
+  },
+  {
+    "canonicalName": "Liderança",
+    "category": "SOFT_SKILLS",
+    "aliases": ["Gestao de Equipes", "Coordenacao", "Supervisao", "Tomada de Decisao", "Lideranca de Equipe"]
+  }
+]

@@ -1,6 +1,7 @@
 package com.trabalhaki.backend.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.trabalhaki.backend.domain.enums.SkillCategory;
 import com.trabalhaki.backend.domain.enums.SkillType;
 import com.trabalhaki.backend.domain.enums.WorkModality;
 import com.trabalhaki.backend.domain.model.CandidateCertificate;
@@ -8,8 +9,12 @@ import com.trabalhaki.backend.domain.model.CandidateProfile;
 import com.trabalhaki.backend.domain.model.CandidateSkill;
 import com.trabalhaki.backend.domain.model.Job;
 import com.trabalhaki.backend.domain.model.JobSkill;
+import com.trabalhaki.backend.domain.model.Skill;
+import com.trabalhaki.backend.domain.model.SkillAlias;
 import com.trabalhaki.backend.dto.match.CompatibilityResult;
+import com.trabalhaki.backend.repository.SkillAliasRepository;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
@@ -28,6 +33,21 @@ public class MatchingAlgorithmService {
     private static final double MODALITY_LOCATION_WEIGHT = 15.0;
 
     private final ObjectMapper objectMapper = new ObjectMapper();
+    private final SkillNormalizationService skillNormalizationService;
+    private final SkillAliasRepository skillAliasRepository;
+
+    public MatchingAlgorithmService() {
+        this(null, null);
+    }
+
+    @Autowired
+    public MatchingAlgorithmService(
+            SkillNormalizationService skillNormalizationService,
+            SkillAliasRepository skillAliasRepository
+    ) {
+        this.skillNormalizationService = skillNormalizationService;
+        this.skillAliasRepository = skillAliasRepository;
+    }
 
     public CompatibilityResult calculateCompatibility(Job job, CandidateProfile candidate) {
         Map<String, String> explanation = new LinkedHashMap<>();
@@ -57,11 +77,17 @@ public class MatchingAlgorithmService {
             return 0;
         }
 
-        Set<String> jobSkillNames = job.getSkills() == null ? Set.of() :
-                job.getSkills().stream()
-                        .filter(js -> js.getSkill() != null)
-                        .map(js -> js.getSkill().getName().trim().toLowerCase())
-                        .collect(Collectors.toSet());
+        Set<Long> jobSkillIds = new HashSet<>();
+        Set<String> jobSkillNames = new HashSet<>();
+        if (job.getSkills() != null) {
+            for (JobSkill js : job.getSkills()) {
+                if (js.getSkill() == null) continue;
+                if (js.getSkill().getId() != null) {
+                    jobSkillIds.add(js.getSkill().getId());
+                }
+                jobSkillNames.add(normalizeSkillText(js.getSkill().getCanonicalName()));
+            }
+        }
 
         int totalBonus = 0;
         Set<String> matchedSkillsForExplanation = new LinkedHashSet<>();
@@ -73,7 +99,7 @@ public class MatchingAlgorithmService {
             }
             List<String> certSkills = cert.getVerifiedSkillsList();
             List<String> matched = certSkills.stream()
-                    .filter(s -> jobSkillNames.contains(s.trim().toLowerCase()))
+                    .filter(s -> matchesJobSkill(s, jobSkillIds, jobSkillNames))
                     .toList();
 
             if (!matched.isEmpty()) {
@@ -102,51 +128,119 @@ public class MatchingAlgorithmService {
         return cappedBonus;
     }
 
+    private boolean matchesJobSkill(String rawSkillName, Set<Long> jobSkillIds, Set<String> jobSkillNames) {
+        String norm = normalizeSkillText(rawSkillName);
+        if (jobSkillNames.contains(norm)) {
+            return true;
+        }
+        if (skillAliasRepository != null) {
+            Optional<SkillAlias> aliasOpt = skillAliasRepository.findByNormalizedAlias(norm);
+            if (aliasOpt.isPresent() && aliasOpt.get().getSkill() != null) {
+                Skill canonical = aliasOpt.get().getSkill();
+                if (canonical.getId() != null && jobSkillIds.contains(canonical.getId())) {
+                    return true;
+                }
+                return jobSkillNames.contains(normalizeSkillText(canonical.getCanonicalName()));
+            }
+        }
+        return false;
+    }
+
+    private String normalizeSkillText(String raw) {
+        if (raw == null) return "";
+        if (skillNormalizationService != null) {
+            return skillNormalizationService.normalize(raw);
+        }
+        return raw.trim().toLowerCase(Locale.ROOT);
+    }
+
     private double evaluateSkills(Job job, CandidateProfile candidate, Map<String, String> explanation) {
-        Set<String> candidateSkillNames = candidate.getSkills() == null ? Set.of() :
-                candidate.getSkills().stream()
-                        .map(cs -> cs.getSkill().getName().trim().toLowerCase())
-                        .collect(Collectors.toSet());
+        Set<Long> candidateSkillIds = new HashSet<>();
+        Set<String> candidateSkillNorms = new HashSet<>();
+        Set<SkillCategory> candidateCategories = new HashSet<>();
+
+        if (candidate.getSkills() != null) {
+            for (CandidateSkill cs : candidate.getSkills()) {
+                Skill s = cs.getSkill();
+                if (s == null) continue;
+                if (s.getId() != null) {
+                    candidateSkillIds.add(s.getId());
+                }
+                if (s.getCanonicalName() != null) {
+                    candidateSkillNorms.add(normalizeSkillText(s.getCanonicalName()));
+                }
+                if (s.getCategory() != null && s.getCategory() != SkillCategory.GENERAL) {
+                    candidateCategories.add(s.getCategory());
+                }
+            }
+        }
 
         List<JobSkill> jobSkills = job.getSkills() == null ? List.of() : job.getSkills();
 
         List<JobSkill> requiredSkills = jobSkills.stream()
-                .filter(js -> js.getType() == SkillType.REQUIRED)
+                .filter(js -> js.getType() == SkillType.REQUIRED && js.getSkill() != null)
                 .toList();
 
         List<JobSkill> preferredSkills = jobSkills.stream()
-                .filter(js -> js.getType() == SkillType.PREFERRED)
+                .filter(js -> js.getType() == SkillType.PREFERRED && js.getSkill() != null)
                 .toList();
 
-        double requiredScore = REQUIRED_SKILLS_WEIGHT;
-        int matchedRequired = 0;
-        if (!requiredSkills.isEmpty()) {
-            for (JobSkill js : requiredSkills) {
-                if (candidateSkillNames.contains(js.getSkill().getName().trim().toLowerCase())) {
-                    matchedRequired++;
-                }
-            }
-            requiredScore = (double) matchedRequired / requiredSkills.size() * REQUIRED_SKILLS_WEIGHT;
+        SkillGroupEval requiredEval = evaluateSkillGroup(
+                requiredSkills, REQUIRED_SKILLS_WEIGHT, candidateSkillIds, candidateSkillNorms, candidateCategories);
+        SkillGroupEval preferredEval = evaluateSkillGroup(
+                preferredSkills, PREFERRED_SKILLS_WEIGHT, candidateSkillIds, candidateSkillNorms, candidateCategories);
+
+        StringBuilder skillMsg = new StringBuilder(String.format(
+                "Habilidades: atende %d de %d obrigatórias e %d de %d diferenciais",
+                requiredEval.exactMatches(), requiredSkills.size(),
+                preferredEval.exactMatches(), preferredSkills.size()
+        ));
+        int totalPartial = requiredEval.partialCategoryMatches() + preferredEval.partialCategoryMatches();
+        if (totalPartial > 0) {
+            skillMsg.append(String.format(
+                    " (+%d parcial(is) por categoria relacionada — 50%% do peso)",
+                    totalPartial
+            ));
         }
+        explanation.put("skills", skillMsg.toString());
 
-        double preferredScore = PREFERRED_SKILLS_WEIGHT;
-        int matchedPreferred = 0;
-        if (!preferredSkills.isEmpty()) {
-            for (JobSkill js : preferredSkills) {
-                if (candidateSkillNames.contains(js.getSkill().getName().trim().toLowerCase())) {
-                    matchedPreferred++;
-                }
-            }
-            preferredScore = (double) matchedPreferred / preferredSkills.size() * PREFERRED_SKILLS_WEIGHT;
-        }
-
-        String skillMsg = String.format("Habilidades: atende %d de %d obrigatórias e %d de %d diferenciais",
-                matchedRequired, requiredSkills.size(),
-                matchedPreferred, preferredSkills.size());
-        explanation.put("skills", skillMsg);
-
-        return requiredScore + preferredScore;
+        return requiredEval.score() + preferredEval.score();
     }
+
+    private SkillGroupEval evaluateSkillGroup(
+            List<JobSkill> groupSkills,
+            double maxWeight,
+            Set<Long> candidateSkillIds,
+            Set<String> candidateSkillNorms,
+            Set<SkillCategory> candidateCategories
+    ) {
+        if (groupSkills.isEmpty()) {
+            return new SkillGroupEval(maxWeight, 0, 0);
+        }
+        int exactMatches = 0;
+        int partialMatches = 0;
+        double weightedUnits = 0.0;
+
+        for (JobSkill js : groupSkills) {
+            Skill skill = js.getSkill();
+            boolean exact = (skill.getId() != null && candidateSkillIds.contains(skill.getId()))
+                    || (skill.getCanonicalName() != null
+                    && candidateSkillNorms.contains(normalizeSkillText(skill.getCanonicalName())));
+            if (exact) {
+                exactMatches++;
+                weightedUnits += 1.0;
+            } else if (skill.getCategory() != null
+                    && skill.getCategory() != SkillCategory.GENERAL
+                    && candidateCategories.contains(skill.getCategory())) {
+                partialMatches++;
+                weightedUnits += 0.5;
+            }
+        }
+        double score = (weightedUnits / groupSkills.size()) * maxWeight;
+        return new SkillGroupEval(score, exactMatches, partialMatches);
+    }
+
+    private record SkillGroupEval(double score, int exactMatches, int partialCategoryMatches) {}
 
     private double evaluateExperience(Job job, CandidateProfile candidate, Map<String, String> explanation) {
         int reqExp = job.getExperienceYears() != null ? job.getExperienceYears() : 0;

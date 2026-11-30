@@ -30,6 +30,20 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(error);
     }
 
+    @ExceptionHandler(ProfanityException.class)
+    public ResponseEntity<ErrorResponse> handleProfanity(ProfanityException ex, HttpServletRequest request) {
+        ErrorResponse error = ErrorResponse.builder()
+                .timestamp(LocalDateTime.now())
+                .status(HttpStatus.BAD_REQUEST.value())
+                .code(ex.getCode())
+                .error(ex.getCode())
+                .message(ex.getMessage())
+                .path(request.getRequestURI())
+                .validationErrors(Map.of(ex.getFieldName(), ex.getMessage()))
+                .build();
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(error);
+    }
+
     @ExceptionHandler(BusinessRuleException.class)
     public ResponseEntity<ErrorResponse> handleBusinessRule(BusinessRuleException ex, HttpServletRequest request) {
         ErrorResponse error = ErrorResponse.builder()
@@ -81,15 +95,24 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ErrorResponse> handleValidationErrors(MethodArgumentNotValidException ex, HttpServletRequest request) {
         Map<String, String> errors = new HashMap<>();
+        String profanityMessage = null;
         for (FieldError fieldError : ex.getBindingResult().getFieldErrors()) {
-            errors.put(fieldError.getField(), fieldError.getDefaultMessage());
+            String msg = fieldError.getDefaultMessage();
+            errors.put(fieldError.getField(), msg);
+            if (profanityMessage == null
+                    && ("NoProfanity".equals(fieldError.getCode())
+                    || (msg != null && msg.startsWith("Conteúdo inadequado detectado")))) {
+                profanityMessage = msg;
+            }
         }
 
+        boolean hasProfanity = profanityMessage != null;
         ErrorResponse error = ErrorResponse.builder()
                 .timestamp(LocalDateTime.now())
                 .status(HttpStatus.BAD_REQUEST.value())
-                .error("Validation Failed")
-                .message("Erros de validação nos campos informados")
+                .code(hasProfanity ? "PROFANITY_DETECTED" : null)
+                .error(hasProfanity ? "PROFANITY_DETECTED" : "Validation Failed")
+                .message(hasProfanity ? profanityMessage : "Erros de validação nos campos informados")
                 .path(request.getRequestURI())
                 .validationErrors(errors)
                 .build();

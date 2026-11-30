@@ -1,17 +1,21 @@
 package com.trabalhaki.backend.config;
 
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.trabalhaki.backend.domain.enums.*;
 import com.trabalhaki.backend.domain.model.*;
 import com.trabalhaki.backend.repository.*;
+import com.trabalhaki.backend.service.SkillNormalizationService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
+import java.io.InputStream;
 import java.math.BigDecimal;
-import java.util.ArrayList;
-import java.util.List;
+import java.util.*;
 
 @Slf4j
 @Configuration
@@ -22,6 +26,8 @@ public class DataInitializer implements CommandLineRunner {
     private final CandidateProfileRepository candidateProfileRepository;
     private final CompanyRepository companyRepository;
     private final SkillRepository skillRepository;
+    private final SkillAliasRepository skillAliasRepository;
+    private final SkillNormalizationService skillNormalizationService;
     private final JobRepository jobRepository;
     private final CandidateLikeRepository candidateLikeRepository;
     private final CompanyLikeRepository companyLikeRepository;
@@ -98,18 +104,8 @@ public class DataInitializer implements CommandLineRunner {
 
         // Link candidate skills if empty
         if (savedProfile != null && (savedProfile.getSkills() == null || savedProfile.getSkills().isEmpty())) {
-            final CandidateProfile targetCandidate = savedProfile;
             List<String> skillsToLink = List.of("Java", "Spring Boot", "SQL", "Docker", "Git", "REST API", "Flutter");
-            List<CandidateSkill> candidateSkills = new ArrayList<>();
-            for (String skillName : skillsToLink) {
-                skillRepository.findByNameIgnoreCase(skillName).ifPresent(skill -> {
-                    candidateSkills.add(CandidateSkill.builder()
-                            .candidate(targetCandidate)
-                            .skill(skill)
-                            .build());
-                });
-            }
-            savedProfile.getSkills().addAll(candidateSkills);
+            attachCandidateSkills(savedProfile, skillsToLink);
             candidateProfileRepository.save(savedProfile);
             log.info("Candidate skills linked for João Silva: {}", skillsToLink);
         }
@@ -289,16 +285,7 @@ public class DataInitializer implements CommandLineRunner {
                 .completionPercentage(completionPercentage)
                 .build());
 
-        List<CandidateSkill> candidateSkills = new ArrayList<>();
-        for (String skillName : skillNames) {
-            skillRepository.findByNameIgnoreCase(skillName).ifPresent(skill ->
-                    candidateSkills.add(CandidateSkill.builder()
-                            .candidate(profile)
-                            .skill(skill)
-                            .build())
-            );
-        }
-        profile.getSkills().addAll(candidateSkills);
+        attachCandidateSkills(profile, skillNames);
         CandidateProfile savedProfile = candidateProfileRepository.save(profile);
 
         for (Job job : appliedJobs) {
@@ -311,34 +298,100 @@ public class DataInitializer implements CommandLineRunner {
         }
     }
 
+    private void attachCandidateSkills(CandidateProfile profile, List<String> skillNames) {
+        if (skillNames == null) return;
+        Map<Long, CandidateSkill> uniqueBySkillId = new LinkedHashMap<>();
+        for (String skillName : skillNames) {
+            if (skillName == null || skillName.isBlank()) continue;
+            Skill skill = skillNormalizationService.resolveOrCreateSkill(skillName);
+            if (!uniqueBySkillId.containsKey(skill.getId())) {
+                uniqueBySkillId.put(skill.getId(), CandidateSkill.builder()
+                        .candidate(profile)
+                        .skill(skill)
+                        .build());
+                skillNormalizationService.incrementUsage(skill);
+            }
+        }
+        profile.getSkills().addAll(uniqueBySkillId.values());
+    }
+
     private void attachJobSkills(Job job, List<String> required, List<String> preferred) {
-        List<JobSkill> skills = new ArrayList<>();
+        Map<Long, JobSkill> uniqueBySkillId = new LinkedHashMap<>();
         for (String sName : required) {
-            skillRepository.findByNameIgnoreCase(sName).ifPresent(skill -> {
-                skills.add(JobSkill.builder().job(job).skill(skill).type(SkillType.REQUIRED).build());
-            });
+            if (sName == null || sName.isBlank()) continue;
+            Skill skill = skillNormalizationService.resolveOrCreateSkill(sName);
+            if (!uniqueBySkillId.containsKey(skill.getId())) {
+                uniqueBySkillId.put(skill.getId(), JobSkill.builder()
+                        .job(job)
+                        .skill(skill)
+                        .type(SkillType.REQUIRED)
+                        .build());
+                skillNormalizationService.incrementUsage(skill);
+            }
         }
         for (String sName : preferred) {
-            skillRepository.findByNameIgnoreCase(sName).ifPresent(skill -> {
-                skills.add(JobSkill.builder().job(job).skill(skill).type(SkillType.PREFERRED).build());
-            });
+            if (sName == null || sName.isBlank()) continue;
+            Skill skill = skillNormalizationService.resolveOrCreateSkill(sName);
+            if (!uniqueBySkillId.containsKey(skill.getId())) {
+                uniqueBySkillId.put(skill.getId(), JobSkill.builder()
+                        .job(job)
+                        .skill(skill)
+                        .type(SkillType.PREFERRED)
+                        .build());
+                skillNormalizationService.incrementUsage(skill);
+            }
         }
-        job.getSkills().addAll(skills);
+        job.getSkills().addAll(uniqueBySkillId.values());
         jobRepository.save(job);
     }
 
-    private void seedSkills() {
-        List<String> defaultSkills = List.of(
-                "Java", "Spring Boot", "Flutter", "Dart", "Python",
-                "SQL", "Docker", "Git", "AWS", "REST API", "PostgreSQL",
-                "React", "Node.js", "TypeScript", "Microservices"
-        );
+    private record SeedSkillEntry(String canonicalName, String category, List<String> aliases) {}
 
-        for (String skillName : defaultSkills) {
-            if (skillRepository.findByNameIgnoreCase(skillName).isEmpty()) {
-                skillRepository.save(Skill.builder().name(skillName).build());
+    private void seedSkills() {
+        ObjectMapper mapper = new ObjectMapper();
+        int seededSkills = 0;
+        int seededAliases = 0;
+
+        try (InputStream is = new ClassPathResource("skills/skills-catalog.json").getInputStream()) {
+            List<SeedSkillEntry> entries = mapper.readValue(is, new TypeReference<>() {});
+            for (SeedSkillEntry entry : entries) {
+                if (entry.canonicalName() == null || entry.canonicalName().isBlank()) continue;
+                String canonical = entry.canonicalName().trim();
+                String normalized = skillNormalizationService.normalize(canonical);
+                SkillCategory category = SkillCategory.fromStringOrDefault(entry.category());
+
+                Skill skill = skillRepository.findByNormalizedName(normalized)
+                        .orElseGet(() -> skillRepository.save(Skill.builder()
+                                .canonicalName(canonical)
+                                .normalizedName(normalized)
+                                .category(category)
+                                .usageCount(0L)
+                                .createdByUser(false)
+                                .build()));
+                seededSkills++;
+
+                if (entry.aliases() != null) {
+                    for (String aliasRaw : entry.aliases()) {
+                        if (aliasRaw == null || aliasRaw.isBlank()) continue;
+                        String aliasClean = aliasRaw.trim();
+                        String aliasNorm = skillNormalizationService.normalize(aliasClean);
+                        if (aliasNorm.isEmpty() || aliasNorm.equals(normalized)) continue;
+
+                        if (skillAliasRepository.findByNormalizedAlias(aliasNorm).isEmpty()
+                                && skillRepository.findByNormalizedName(aliasNorm).isEmpty()) {
+                            skillAliasRepository.save(SkillAlias.builder()
+                                    .skill(skill)
+                                    .aliasName(aliasClean)
+                                    .normalizedAlias(aliasNorm)
+                                    .build());
+                            seededAliases++;
+                        }
+                    }
+                }
             }
+        } catch (Exception e) {
+            log.error("Falha ao carregar catálogo de competências: {}", e.getMessage(), e);
         }
-        log.info("Default skills catalog seeded (total: {})", defaultSkills.size());
+        log.info("Skills catalog seeded ({} canonical skills, {} new aliases)", seededSkills, seededAliases);
     }
 }

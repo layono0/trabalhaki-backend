@@ -3,6 +3,7 @@ package com.trabalhaki.backend.service;
 import com.trabalhaki.backend.domain.enums.JobStatus;
 import com.trabalhaki.backend.domain.enums.PlanType;
 import com.trabalhaki.backend.domain.enums.Role;
+import com.trabalhaki.backend.domain.enums.SkillType;
 import com.trabalhaki.backend.domain.enums.WorkModality;
 import com.trabalhaki.backend.domain.model.CandidateLike;
 import com.trabalhaki.backend.domain.model.Company;
@@ -23,14 +24,15 @@ import com.trabalhaki.backend.repository.CompanyPassRepository;
 import com.trabalhaki.backend.repository.CompanyRepository;
 import com.trabalhaki.backend.repository.JobMatchRepository;
 import com.trabalhaki.backend.repository.JobRepository;
-import com.trabalhaki.backend.repository.SkillRepository;
 import com.trabalhaki.backend.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 @Service
 @RequiredArgsConstructor
@@ -41,7 +43,7 @@ public class JobService {
     private final JobRepository jobRepository;
     private final CompanyRepository companyRepository;
     private final UserRepository userRepository;
-    private final SkillRepository skillRepository;
+    private final SkillNormalizationService skillNormalizationService;
     private final CandidateLikeRepository candidateLikeRepository;
     private final CompanyLikeRepository companyLikeRepository;
     private final CompanyPassRepository companyPassRepository;
@@ -189,6 +191,7 @@ public class JobService {
 
         if (request.skills() != null) {
             job.getSkills().clear();
+            jobRepository.flush();
             attachSkills(job, request.skills());
             hadMeaningfulChange = true;
         }
@@ -220,20 +223,23 @@ public class JobService {
     private void attachSkills(Job job, List<JobSkillRequest> skillsRequest) {
         if (skillsRequest == null) return;
 
+        Map<Long, JobSkill> uniqueBySkillId = new LinkedHashMap<>();
         for (JobSkillRequest skillReq : skillsRequest) {
-            String cleanName = skillReq.skillName().trim();
-            if (!cleanName.isEmpty()) {
-                Skill skill = skillRepository.findByNameIgnoreCase(cleanName)
-                        .orElseGet(() -> skillRepository.save(Skill.builder().name(cleanName).build()));
-
-                JobSkill jobSkill = JobSkill.builder()
+            if (skillReq.skillName() == null || skillReq.skillName().isBlank()) continue;
+            Skill skill = skillNormalizationService.resolveOrCreateSkill(skillReq.skillName());
+            JobSkill existing = uniqueBySkillId.get(skill.getId());
+            if (existing == null) {
+                uniqueBySkillId.put(skill.getId(), JobSkill.builder()
                         .job(job)
                         .skill(skill)
                         .type(skillReq.skillType())
-                        .build();
-                job.getSkills().add(jobSkill);
+                        .build());
+                skillNormalizationService.incrementUsage(skill);
+            } else if (skillReq.skillType() == SkillType.REQUIRED && existing.getType() != SkillType.REQUIRED) {
+                existing.setType(SkillType.REQUIRED);
             }
         }
+        job.getSkills().addAll(uniqueBySkillId.values());
     }
 
     private User getCompanyUser(String email) {

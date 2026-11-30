@@ -1,5 +1,6 @@
 package com.trabalhaki.backend.dto.auth;
 
+import com.trabalhaki.backend.validation.NoProfanity;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
@@ -21,6 +22,7 @@ public class RegisterCompanyRequest {
     private String password;
 
     @NotBlank(message = "O nome da empresa é obrigatório")
+    @NoProfanity(field = "nome da empresa")
     private String companyName;
 
     @NotBlank(message = "O CNPJ é obrigatório")

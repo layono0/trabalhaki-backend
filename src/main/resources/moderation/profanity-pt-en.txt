@@ -1,0 +1,150 @@
+# =====================================================================
+# Trabalhaki - Lista de Moderação (PT-BR e EN)
+# Formato: 1 termo ou expressão por linha, sem acento e em minúsculas.
+# Linhas com '#' são comentários.
+# =====================================================================
+
+# --- Palavrões e ofensas graves (PT-BR) ---
+arrombado
+arrombada
+babaca
+bacanal
+baitola
+bicha
+bixa
+boquete
+bosta
+bostinha
+buceta
+bucetinha
+burro
+burra
+cacete
+cagado
+cagada
+cagar
+cagao
+cagona
+canalha
+caralho
+caralhao
+corno
+corna
+corninho
+cretino
+cretina
+cu
+cuzinho
+cuzao
+cuzona
+desgraca
+desgracado
+desgracada
+escroto
+escrota
+estupido
+estupida
+fdp
+foda
+fodase
+foder
+fodido
+fodida
+fudendo
+fuder
+fudido
+fudida
+gozar
+gozo
+idiota
+imbecil
+inferno
+lixo humano
+macaco
+maldito
+maldita
+merda
+merdinha
+mija
+mijar
+mijo
+otario
+otaria
+pau no cu
+peidar
+peido
+pica
+pilantra
+pinto
+piranha
+piroca
+porra
+prostituta
+punheta
+puta
+putaria
+putinha
+puto
+pqp
+rabo
+retardado
+retardada
+rola
+sacana
+sacanagem
+safado
+safada
+siririca
+tnc
+trouxa
+troxa
+vadia
+vagabundo
+vagabunda
+viado
+viadinho
+vsf
+xereca
+xota
+xoxota
+
+# --- Expressões compostas (PT-BR) ---
+filho da puta
+filha da puta
+vai se foder
+vai se fuder
+vai tomar no cu
+toma no cu
+tomar no cu
+vai pro inferno
+vai pra puta que pariu
+puta que pariu
+cala a boca
+seu lixo
+sua vadia
+seu merda
+
+# --- Palavrões e ofensas (EN) ---
+asshole
+bastard
+bitch
+bullshit
+cock
+cunt
+dick
+dickhead
+dumbass
+faggot
+fuck
+fucker
+fucking
+motherfucker
+nigger
+pussy
+retard
+shit
+shitty
+slut
+son of a bitch
+whore
+wtf

@@ -125,14 +125,36 @@ CREATE TABLE candidate_profiles (
 
 -- ------------------------------------------------------------------------------
 -- 5. TABELA: skills (Catálogo Centralizado de Competências Estruturadas)
--- Seção 9 do plano
+-- Seção 9 do plano + Normalização Semântica e Sinônimos
 -- ------------------------------------------------------------------------------
+DROP TABLE IF EXISTS skill_aliases;
 DROP TABLE IF EXISTS skills;
 CREATE TABLE skills (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
-    name VARCHAR(100) NOT NULL UNIQUE,
+    canonical_name VARCHAR(100) NOT NULL UNIQUE,
+    normalized_name VARCHAR(120) NOT NULL UNIQUE,
+    category VARCHAR(30) NOT NULL DEFAULT 'GENERAL',
+    usage_count BIGINT NOT NULL DEFAULT 0,
+    created_by_user BOOLEAN NOT NULL DEFAULT FALSE,
 
-    INDEX idx_skills_name (name)
+    INDEX idx_skills_canonical_name (canonical_name),
+    INDEX idx_skills_normalized_name (normalized_name),
+    INDEX idx_skills_category (category)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ------------------------------------------------------------------------------
+-- 5.1 TABELA: skill_aliases (Sinônimos e Variações de Competências)
+-- ------------------------------------------------------------------------------
+CREATE TABLE skill_aliases (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    skill_id BIGINT NOT NULL,
+    alias_name VARCHAR(100) NOT NULL,
+    normalized_alias VARCHAR(120) NOT NULL,
+
+    CONSTRAINT uk_skill_aliases_normalized UNIQUE (normalized_alias),
+    CONSTRAINT fk_skill_aliases_skill FOREIGN KEY (skill_id) REFERENCES skills (id) ON DELETE CASCADE,
+    INDEX idx_skill_aliases_skill (skill_id),
+    INDEX idx_skill_aliases_normalized (normalized_alias)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ------------------------------------------------------------------------------
@@ -403,23 +425,40 @@ SET FOREIGN_KEY_CHECKS = 1;
 -- ==============================================================================
 
 -- Competências básicas essenciais
-INSERT INTO skills (id, name) VALUES
-    (1, 'Java'),
-    (2, 'Spring Boot'),
-    (3, 'Flutter'),
-    (4, 'Dart'),
-    (5, 'Python'),
-    (6, 'SQL'),
-    (7, 'Docker'),
-    (8, 'Git'),
-    (9, 'AWS'),
-    (10, 'REST API'),
-    (11, 'PostgreSQL'),
-    (12, 'React'),
-    (13, 'Node.js'),
-    (14, 'TypeScript'),
-    (15, 'Microservices')
-ON DUPLICATE KEY UPDATE name = VALUES(name);
+INSERT INTO skills (id, canonical_name, normalized_name, category, usage_count, created_by_user) VALUES
+    (1, 'Java', 'java', 'TECH', 0, FALSE),
+    (2, 'Spring Boot', 'spring boot', 'TECH', 0, FALSE),
+    (3, 'Flutter', 'flutter', 'TECH', 0, FALSE),
+    (4, 'JavaScript', 'javascript', 'TECH', 0, FALSE),
+    (5, 'Python', 'python', 'TECH', 0, FALSE),
+    (6, 'SQL e Bancos de Dados', 'sql e bancos de dados', 'TECH', 0, FALSE),
+    (7, 'Docker e Containers', 'docker e containers', 'TECH', 0, FALSE),
+    (8, 'Git e GitHub', 'git e github', 'TECH', 0, FALSE),
+    (9, 'AWS', 'aws', 'TECH', 0, FALSE),
+    (10, 'APIs REST', 'apis rest', 'TECH', 0, FALSE),
+    (11, 'React', 'react', 'TECH', 0, FALSE),
+    (12, 'Node.js', 'node js', 'TECH', 0, FALSE),
+    (13, 'TypeScript', 'typescript', 'TECH', 0, FALSE),
+    (14, 'Microservices', 'microservices', 'TECH', 0, FALSE),
+    (15, 'Atendimento ao Cliente', 'atendimento ao cliente', 'SERVICE', 0, FALSE),
+    (16, 'Metodologias Ágeis', 'metodologias ageis', 'ADMIN', 0, FALSE),
+    (17, 'Pacote Office', 'pacote office', 'ADMIN', 0, FALSE)
+ON DUPLICATE KEY UPDATE canonical_name = VALUES(canonical_name), normalized_name = VALUES(normalized_name), category = VALUES(category);
+
+-- Sinônimos representativos iniciais (catálogo completo carregado via DataInitializer)
+INSERT INTO skill_aliases (skill_id, alias_name, normalized_alias) VALUES
+    (3, 'Dart', 'dart'),
+    (4, 'JS', 'js'),
+    (6, 'SQL', 'sql'),
+    (7, 'Docker', 'docker'),
+    (8, 'Git', 'git'),
+    (10, 'REST API', 'rest api'),
+    (11, 'ReactJS', 'reactjs'),
+    (11, 'React.js', 'react js'),
+    (15, 'SAC', 'sac'),
+    (16, 'Scrum', 'scrum'),
+    (17, 'Excel', 'excel')
+ON DUPLICATE KEY UPDATE alias_name = VALUES(alias_name);
 
 -- Empresa de Demonstração (CNPJ válido: 33.000.167/0001-01)
 INSERT INTO companies (id, name, cnpj, description, industry, company_size, website, city, state, country, verification_status, plan_type, active)

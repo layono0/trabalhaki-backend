@@ -10,7 +10,6 @@ import com.trabalhaki.backend.dto.candidate.UpdateCandidateProfileRequest;
 import com.trabalhaki.backend.exception.ResourceNotFoundException;
 import com.trabalhaki.backend.exception.UnauthorizedException;
 import com.trabalhaki.backend.repository.CandidateProfileRepository;
-import com.trabalhaki.backend.repository.SkillRepository;
 import com.trabalhaki.backend.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -18,7 +17,9 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 @Service
 @RequiredArgsConstructor
@@ -26,7 +27,7 @@ public class CandidateProfileService {
 
     private final CandidateProfileRepository candidateProfileRepository;
     private final UserRepository userRepository;
-    private final SkillRepository skillRepository;
+    private final SkillNormalizationService skillNormalizationService;
     private final FileStorageService fileStorageService;
 
     @Transactional(readOnly = true)
@@ -88,19 +89,20 @@ public class CandidateProfileService {
         // Manage skills
         if (request.skillNames() != null) {
             profile.getSkills().clear();
+            candidateProfileRepository.flush();
+            Map<Long, CandidateSkill> uniqueBySkillId = new LinkedHashMap<>();
             for (String skillName : request.skillNames()) {
-                String cleanName = skillName.trim();
-                if (!cleanName.isEmpty()) {
-                    Skill skill = skillRepository.findByNameIgnoreCase(cleanName)
-                            .orElseGet(() -> skillRepository.save(Skill.builder().name(cleanName).build()));
-
-                    CandidateSkill candidateSkill = CandidateSkill.builder()
+                if (skillName == null || skillName.isBlank()) continue;
+                Skill skill = skillNormalizationService.resolveOrCreateSkill(skillName);
+                if (!uniqueBySkillId.containsKey(skill.getId())) {
+                    uniqueBySkillId.put(skill.getId(), CandidateSkill.builder()
                             .candidate(profile)
                             .skill(skill)
-                            .build();
-                    profile.getSkills().add(candidateSkill);
+                            .build());
+                    skillNormalizationService.incrementUsage(skill);
                 }
             }
+            profile.getSkills().addAll(uniqueBySkillId.values());
         }
 
         profile.setCompletionPercentage(calculateCompletionPercentage(profile));

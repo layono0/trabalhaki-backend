@@ -13,7 +13,6 @@ import com.trabalhaki.backend.exception.ResourceNotFoundException;
 import com.trabalhaki.backend.exception.UnauthorizedException;
 import com.trabalhaki.backend.repository.CandidateCertificateRepository;
 import com.trabalhaki.backend.repository.CandidateProfileRepository;
-import com.trabalhaki.backend.repository.SkillRepository;
 import com.trabalhaki.backend.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -49,7 +48,7 @@ public class CertificateVerificationService {
     private final UserRepository userRepository;
     private final CandidateProfileRepository candidateProfileRepository;
     private final CandidateCertificateRepository candidateCertificateRepository;
-    private final SkillRepository skillRepository;
+    private final SkillNormalizationService skillNormalizationService;
     private final CertValidatorProcessManager certValidatorProcessManager;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
@@ -213,16 +212,18 @@ public class CertificateVerificationService {
             profile.setSkills(new ArrayList<>());
         }
         for (String skillName : verifiedSkills) {
+            if (skillName == null || skillName.isBlank()) continue;
+            Skill skill = skillNormalizationService.resolveOrCreateSkill(skillName);
             boolean alreadyHas = profile.getSkills().stream()
                     .anyMatch(cs -> cs.getSkill() != null
-                            && cs.getSkill().getName().equalsIgnoreCase(skillName));
+                            && ((cs.getSkill().getId() != null && cs.getSkill().getId().equals(skill.getId()))
+                            || cs.getSkill().getCanonicalName().equalsIgnoreCase(skill.getCanonicalName())));
             if (!alreadyHas) {
-                Skill skill = skillRepository.findByNameIgnoreCase(skillName)
-                        .orElseGet(() -> skillRepository.save(Skill.builder().name(skillName).build()));
                 profile.getSkills().add(CandidateSkill.builder()
                         .candidate(profile)
                         .skill(skill)
                         .build());
+                skillNormalizationService.incrementUsage(skill);
             }
         }
     }
