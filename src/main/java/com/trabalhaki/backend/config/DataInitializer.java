@@ -8,6 +8,7 @@ import com.trabalhaki.backend.repository.*;
 import com.trabalhaki.backend.service.SkillNormalizationService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.io.ClassPathResource;
@@ -33,12 +34,29 @@ public class DataInitializer implements CommandLineRunner {
     private final CompanyLikeRepository companyLikeRepository;
     private final PasswordEncoder passwordEncoder;
 
+    @Value("${trabalhaki.seed.demo-data:false}")
+    private boolean seedDemoData;
+
     @Override
     public void run(String... args) {
         seedSkills();
 
+        // Garante que a conta de teste Tech Corp Brasil possua privilégio PREMIUM
+        companyRepository.findByCnpj("33000167000101").ifPresent(company -> {
+            if (company.getPlanType() != PlanType.PREMIUM) {
+                company.setPlanType(PlanType.PREMIUM);
+                companyRepository.save(company);
+                log.info("Plano da empresa '{}' atualizado para PREMIUM.", company.getName());
+            }
+        });
+
+        if (!seedDemoData) {
+            return;
+        }
+
         Company savedCompany = null;
-        if (!userRepository.existsByEmail("empresa@trabalhaki.com")) {
+        boolean freshCompanySeed = !userRepository.existsByEmail("empresa@trabalhaki.com");
+        if (freshCompanySeed) {
             Company company = Company.builder()
                     .name("Tech Corp Brasil")
                     .cnpj("33000167000101")
@@ -51,7 +69,7 @@ public class DataInitializer implements CommandLineRunner {
                     .latitude(-23.5505)
                     .longitude(-46.6333)
                     .verificationStatus(VerificationStatus.VERIFIED)
-                    .planType(PlanType.FREE)
+                    .planType(PlanType.PREMIUM)
                     .active(true)
                     .build();
             savedCompany = companyRepository.save(company);
@@ -110,12 +128,13 @@ public class DataInitializer implements CommandLineRunner {
             log.info("Candidate skills linked for João Silva: {}", skillsToLink);
         }
 
-        // Seed demo jobs if none exist (keep max 2 active REMOTE jobs for Tech Corp Brasil so free-plan tests can still add a 3rd)
+        // Seed demo jobs only on initial database seed (never resurrect deleted jobs or attach demo applicants to CLOSED jobs)
         Job job1 = null;
         Job job2 = null;
         if (savedCompany != null) {
             List<Job> existingCompanyJobs = jobRepository.findByCompany(savedCompany);
-            if (existingCompanyJobs.isEmpty()) {
+            boolean demoApplicantsAlreadySeeded = userRepository.existsByEmail("ana.costa@trabalhaki.com");
+            if (existingCompanyJobs.isEmpty() && (freshCompanySeed || !demoApplicantsAlreadySeeded)) {
                 job1 = Job.builder()
                         .company(savedCompany)
                         .title("Desenvolvedor Java Backend Pleno")
@@ -167,9 +186,14 @@ public class DataInitializer implements CommandLineRunner {
                     log.info("Company like pre-registered for candidate {} on job '{}'", savedProfile.getName(), job1.getTitle());
                 }
             } else {
-                job1 = existingCompanyJobs.get(0);
-                if (existingCompanyJobs.size() > 1) {
-                    job2 = existingCompanyJobs.get(1);
+                List<Job> activeCompanyJobs = existingCompanyJobs.stream()
+                        .filter(j -> j.getStatus() == JobStatus.ACTIVE)
+                        .toList();
+                if (!activeCompanyJobs.isEmpty()) {
+                    job1 = activeCompanyJobs.get(0);
+                    if (activeCompanyJobs.size() > 1) {
+                        job2 = activeCompanyJobs.get(1);
+                    }
                 }
             }
         }
@@ -289,6 +313,9 @@ public class DataInitializer implements CommandLineRunner {
         CandidateProfile savedProfile = candidateProfileRepository.save(profile);
 
         for (Job job : appliedJobs) {
+            if (job == null || job.getStatus() != JobStatus.ACTIVE) {
+                continue;
+            }
             if (!candidateLikeRepository.existsByCandidateAndJob(savedProfile, job)) {
                 candidateLikeRepository.save(CandidateLike.builder()
                         .candidate(savedProfile)

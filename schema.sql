@@ -474,9 +474,9 @@ VALUES (
     'SP',
     'Brasil',
     'VERIFIED',
-    'FREE',
+    'PREMIUM',
     TRUE
-) ON DUPLICATE KEY UPDATE name = VALUES(name);
+) ON DUPLICATE KEY UPDATE name = VALUES(name), plan_type = VALUES(plan_type);
 
 -- Usuários padrão com senhas criptografadas via BCrypt para "123456" ($2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy)
 INSERT INTO users (id, email, password, role, company_role, company_id, active)

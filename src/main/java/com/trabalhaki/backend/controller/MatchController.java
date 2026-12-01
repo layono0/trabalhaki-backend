@@ -35,4 +35,13 @@ public class MatchController {
             @PathVariable Long id) {
         return ResponseEntity.ok(matchService.getMatchById(userDetails.getUsername(), id));
     }
+
+    @DeleteMapping("/{id}")
+    @Operation(summary = "Excluir match e conversa já encerrados")
+    public ResponseEntity<Void> deleteClosedMatch(
+            @AuthenticationPrincipal UserDetails userDetails,
+            @PathVariable Long id) {
+        matchService.deleteClosedMatch(userDetails.getUsername(), id);
+        return ResponseEntity.noContent().build();
+    }
 }

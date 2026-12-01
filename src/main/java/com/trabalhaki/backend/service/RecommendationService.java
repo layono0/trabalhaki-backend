@@ -132,6 +132,10 @@ public class RecommendationService {
             throw new UnauthorizedException("Apenas a empresa proprietária da vaga pode consultar candidatos recomendados");
         }
 
+        if (job.getStatus() == JobStatus.CLOSED) {
+            return List.of();
+        }
+
         List<CandidateProfile> allCandidates = candidateProfileRepository.findAll();
         List<CandidateRecommendationResponse> recommendations = new ArrayList<>();
 
@@ -182,6 +186,10 @@ public class RecommendationService {
 
         if (!job.getCompany().getId().equals(user.getCompanyId())) {
             throw new UnauthorizedException("Apenas a empresa proprietária da vaga pode visualizar os candidatos interessados");
+        }
+
+        if (job.getStatus() == JobStatus.CLOSED) {
+            return List.of();
         }
 
         List<CandidateLike> likes = candidateLikeRepository.findByJob(job);

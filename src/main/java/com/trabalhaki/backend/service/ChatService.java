@@ -1,9 +1,12 @@
 package com.trabalhaki.backend.service;
 
+import com.trabalhaki.backend.domain.enums.JobStatus;
+import com.trabalhaki.backend.domain.enums.ProcessStatus;
 import com.trabalhaki.backend.domain.enums.Role;
 import com.trabalhaki.backend.domain.model.ChatMessage;
 import com.trabalhaki.backend.domain.model.Conversation;
 import com.trabalhaki.backend.domain.model.JobMatch;
+import com.trabalhaki.backend.domain.model.SelectionProcess;
 import com.trabalhaki.backend.domain.model.User;
 import com.trabalhaki.backend.dto.chat.ConversationResponse;
 import com.trabalhaki.backend.dto.chat.SendMessageRequest;
@@ -13,6 +16,7 @@ import com.trabalhaki.backend.exception.UnauthorizedException;
 import com.trabalhaki.backend.repository.ChatMessageRepository;
 import com.trabalhaki.backend.repository.ConversationRepository;
 import com.trabalhaki.backend.repository.JobMatchRepository;
+import com.trabalhaki.backend.repository.SelectionProcessRepository;
 import com.trabalhaki.backend.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
@@ -29,6 +33,7 @@ public class ChatService {
     private final ConversationRepository conversationRepository;
     private final ChatMessageRepository chatMessageRepository;
     private final JobMatchRepository jobMatchRepository;
+    private final SelectionProcessRepository selectionProcessRepository;
     private final UserRepository userRepository;
     private final ContentModerationService contentModerationService;
     private final Optional<SimpMessagingTemplate> messagingTemplate;
@@ -54,6 +59,7 @@ public class ChatService {
         User user = getUserByEmail(userEmail);
         JobMatch match = getMatch(matchId);
         validateParticipant(user, match);
+        assertConversationAcceptsInteraction(match, "Esta conversa foi encerrada e não aceita novas mensagens.");
 
         Conversation conversation = getOrCreateConversation(match);
         List<ChatMessage> existingMessages = chatMessageRepository.findByConversationOrderByCreatedAtAsc(conversation);
@@ -90,6 +96,7 @@ public class ChatService {
     public void assertCallsAllowed(String userEmail, Long matchId) {
         assertUserInMatch(userEmail, matchId);
         JobMatch match = getMatch(matchId);
+        assertConversationAcceptsInteraction(match, "Esta conversa foi encerrada e não permite novas chamadas.");
         Conversation conversation = conversationRepository.findByMatch(match).orElse(null);
         boolean hasAnyMessage = conversation != null
                 && !chatMessageRepository.findByConversationOrderByCreatedAtAsc(conversation).isEmpty();
@@ -97,6 +104,18 @@ public class ChatService {
             throw new BusinessRuleException(
                     "Chamadas de áudio e vídeo só podem ser iniciadas após a primeira mensagem da empresa."
             );
+        }
+    }
+
+    private void assertConversationAcceptsInteraction(JobMatch match, String errorMessage) {
+        if (match.getJob() != null && match.getJob().getStatus() == JobStatus.CLOSED) {
+            throw new BusinessRuleException(errorMessage);
+        }
+        ProcessStatus status = selectionProcessRepository.findByMatch(match)
+                .map(SelectionProcess::getStatus)
+                .orElse(ProcessStatus.MATCHED);
+        if (status == ProcessStatus.REJECTED || status == ProcessStatus.WITHDRAWN) {
+            throw new BusinessRuleException(errorMessage);
         }
     }
 

@@ -157,15 +157,24 @@ public class SkillNormalizationService {
             }
         }
 
-        // 5. Competência genuinamente nova
+        // 5. Competência genuinamente nova (guarda contra colisão case-insensitive em canonical_name)
+        String formattedCanonical = formatCanonicalName(trimmed);
+        if (formattedCanonical.isBlank()) {
+            formattedCanonical = truncate(trimmed, 100);
+        }
+        Optional<Skill> existingCanonical = skillRepository.findByCanonicalNameIgnoreCase(formattedCanonical);
+        if (existingCanonical.isPresent()) {
+            return new ResolutionResult(existingCanonical.get(), null, false, "EXACT_CANONICAL");
+        }
+
         Skill newSkill = Skill.builder()
-                .canonicalName(formatCanonicalName(trimmed))
+                .canonicalName(formattedCanonical)
                 .normalizedName(normalized)
                 .category(SkillCategory.GENERAL)
                 .usageCount(0L)
                 .createdByUser(true)
                 .build();
-        Skill saved = skillRepository.save(newSkill);
+        Skill saved = skillRepository.saveAndFlush(newSkill);
         log.info("Nova competência criada automaticamente: '{}' (normalizada: '{}')",
                 saved.getCanonicalName(), saved.getNormalizedName());
         return new ResolutionResult(saved, null, true, "CREATED_NEW");

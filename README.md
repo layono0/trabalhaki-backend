@@ -5,7 +5,7 @@ API REST central da plataforma **Trabalhaki**, construída em **Java 21** com **
 [![Java](https://img.shields.io/badge/Java-21-12152E?style=flat-square)](https://openjdk.org/)
 [![Spring Boot](https://img.shields.io/badge/Spring%20Boot-4.1.1-0F6B3A?style=flat-square)](https://spring.io/projects/spring-boot)
 [![MariaDB](https://img.shields.io/badge/MariaDB%20%2F%20H2-JPA%20%2F%20Hibernate-393BE7?style=flat-square)](https://mariadb.org/)
-[![Tests](https://img.shields.io/badge/JUnit%205-40%20testes%20aprovados-0F6B3A?style=flat-square)](https://junit.org/junit5/)
+[![Tests](https://img.shields.io/badge/JUnit%205-45%20testes%20aprovados-0F6B3A?style=flat-square)](https://junit.org/junit5/)
 
 ---
 
@@ -63,11 +63,11 @@ O serviço `MatchingAlgorithmService` calcula uma pontuação determinística e 
 |---|---|---|
 | **Autenticação** | `POST /auth/register-candidate`, `POST /auth/register-company`, `POST /auth/login`, `POST /auth/refresh`, `GET /auth/me` | Cadastro (com validação de CNPJ), autenticação JWT e renovação de sessão |
 | **Candidatos** | `GET /candidates/profile/me`, `PUT /candidates/profile/me`, `POST /candidates/profile/me/photo`, `GET /candidates/{id}/profile` | Perfil estruturado, competências, completude e upload seguro de foto |
-| **Empresas** | `GET /companies/me`, `PUT /companies/me`, `POST /companies/me/logo`, `GET/POST /companies/members`, `GET /companies/{id}` | Dados institucionais, logotipo e equipe (`ADMIN` / `RECRUITER`) |
-| **Vagas (CRUD)** | `POST /jobs`, `GET /jobs`, `GET /jobs/my`, `GET /jobs/{id}`, `PUT /jobs/{id}`, `PATCH /jobs/{id}/close`, `GET /jobs/{id}/applicants` | Ciclo de vida completo da vaga, limite de 3 vagas ativas no plano gratuito e fila de interessados |
+| **Empresas** | `GET /companies/me`, `PUT /companies/me`, `POST /companies/me/logo`, `GET/POST /companies/members`, `GET /companies/{id}` | Dados institucionais, logotipo e equipe (`ADMIN` / `RECRUITER` — adição de membros exclusiva do plano `PREMIUM`) |
+| **Vagas (CRUD)** | `POST /jobs`, `GET /jobs`, `GET /jobs/my`, `GET /jobs/{id}`, `PUT /jobs/{id}`, `PATCH /jobs/{id}/close`, `DELETE /jobs/{id}`, `GET /jobs/{id}/applicants` | Ciclo de vida completo da vaga, limite de 3 vagas ativas no plano gratuito, exclusão permanente de vagas encerradas e fila de interessados (bloqueando vagas encerradas) |
 | **Recomendações** | `GET /recommendations/jobs`, `GET /recommendations/candidates` | Ranqueamento ordenado por compatibilidade com filtros (modalidade, estado, salário mínimo, paginação) |
 | **Interesses & Passes** | `POST /likes/candidate/job/{jobId}`, `GET /likes/candidate/my`, `POST /likes/company/job/{jobId}/candidate/{candidateId}`, `POST/DELETE .../pass` | Demonstração unilateral, detecção de match recíproco e descarte reversível |
-| **Matches & Chat** | `GET /matches`, `GET /matches/{id}`, `GET /matches/{matchId}/chat`, `POST /matches/{matchId}/chat/messages` | Matches com snapshots congelados e chat (primeira mensagem exclusiva da empresa) |
+| **Matches & Chat** | `GET /matches`, `GET /matches/{id}`, `DELETE /matches/{id}`, `GET /matches/{matchId}/chat`, `POST /matches/{matchId}/chat/messages`, `DELETE /matches/{matchId}/chat` | Matches com snapshots congelados, chat (primeira mensagem exclusiva da empresa) e exclusão de conversas encerradas |
 | **Competências (Tags)** | `GET /skills/search?q=...`, `POST /skills/resolve` | Autocomplete com sinônimos (`JS → JavaScript`), similaridade e criação automática |
 | **Tempo Real (STOMP/WS)** | `ws://localhost:8080/ws` (`/app/matches/{id}/chat`, `/typing`, `/call`) | Mensagens ao vivo, indicador de digitação e sinalização WebRTC (áudio/vídeo) |
 | **Processo Seletivo** | `GET /matches/{matchId}/process`, `PATCH /matches/{matchId}/process/advance`, `POST /matches/{matchId}/process/withdraw` | Avanço de etapas (`MATCHED`, `IN_REVIEW`, `INTERVIEW`, `APPROVED`, `REJECTED`, `WITHDRAWN`) com auditoria |
@@ -94,9 +94,11 @@ O serviço `MatchingAlgorithmService` calcula uma pontuação determinística e 
 # 3. Acessar console web do banco H2 (quando perfil h2 estiver ativo)
 # http://localhost:8080/h2-console
 
-# 4. Executar a suíte completa de testes automatizados (40 testes)
+# 4. Executar a suíte completa de testes automatizados (45 testes)
 ./mvnw test
 ```
+
+> **Seed de dados demonstrativos:** desabilitado por padrão em `application.properties` (`trabalhaki.seed.demo-data=false`) e ativo apenas em testes (`application-test.properties`). O catálogo real de competências (`seedSkills`) e a migração automática do schema de skills (`SkillsSchemaMigration`) executam normalmente em toda inicialização.
 
 ---
 
@@ -111,9 +113,13 @@ O serviço `MatchingAlgorithmService` calcula uma pontuação determinística e 
 3. **Chat em Tempo Real & WebRTC (WebSocket STOMP):**
    - Conecte duas sessões (ex.: Portal Web + App Flutter ou duas abas) em `ws://localhost:8080/ws` enviando `Authorization: Bearer <JWT>`.
    - Após a primeira mensagem da empresa, inicie uma chamada de voz ou vídeo; os eventos de início, recusa e duração ficam auditados no histórico do chat.
+4. **Exclusão de Vagas/Conversas Encerradas e Regra de Equipe Premium:**
+   - Vagas com status `CLOSED` podem ser removidas permanentemente via `DELETE /api/v1/jobs/{id}` (retorna `204`) e não expõem candidatos em `GET /api/v1/jobs/{id}/applicants`.
+   - Conversas encerradas podem ser excluídas via `DELETE /api/v1/matches/{id}/chat` ou `DELETE /api/v1/matches/{id}`.
+   - `POST /api/v1/companies/members` exige `PlanType.PREMIUM` (retorna `400` para contas `FREE`).
 
 ---
 
 ## Qualidade e Testes Automatizados
 
-- **40/40 testes aprovados** via `./mvnw test` (incluindo `SkillNormalizationAndMatchingTest`, `ContentModerationTest`, `RealtimeChatAndCallSignalingTest`, `OpenApiDocsTest`, `CertificateVerificationIntegrationTest` e toda a suíte original).
+- **45/45 testes aprovados** via `./mvnw test` (incluindo `ClosedJobAndConversationDeletionTest`, `EmployerPortalIntegrationTest`, `SkillNormalizationAndMatchingTest`, `ContentModerationTest`, `RealtimeChatAndCallSignalingTest`, `OpenApiDocsTest`, `CertificateVerificationIntegrationTest` e toda a suíte original).

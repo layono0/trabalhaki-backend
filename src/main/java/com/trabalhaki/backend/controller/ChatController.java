@@ -3,6 +3,7 @@ package com.trabalhaki.backend.controller;
 import com.trabalhaki.backend.dto.chat.ConversationResponse;
 import com.trabalhaki.backend.dto.chat.SendMessageRequest;
 import com.trabalhaki.backend.service.ChatService;
+import com.trabalhaki.backend.service.MatchService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -22,6 +23,7 @@ import org.springframework.web.bind.annotation.*;
 public class ChatController {
 
     private final ChatService chatService;
+    private final MatchService matchService;
 
     @GetMapping
     @Operation(summary = "Obter conversa e mensagens do match")
@@ -39,5 +41,14 @@ public class ChatController {
             @Valid @RequestBody SendMessageRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(chatService.sendMessage(userDetails.getUsername(), matchId, request));
+    }
+
+    @DeleteMapping
+    @Operation(summary = "Excluir conversa já encerrada (vaga encerrada ou processo finalizado)")
+    public ResponseEntity<Void> deleteClosedConversation(
+            @AuthenticationPrincipal UserDetails userDetails,
+            @PathVariable Long matchId) {
+        matchService.deleteClosedMatch(userDetails.getUsername(), matchId);
+        return ResponseEntity.noContent().build();
     }
 }

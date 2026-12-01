@@ -3,12 +3,14 @@ package com.trabalhaki.backend.service;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import com.trabalhaki.backend.domain.enums.JobStatus;
 import com.trabalhaki.backend.domain.enums.ProcessStatus;
 import com.trabalhaki.backend.domain.enums.Role;
 import com.trabalhaki.backend.domain.model.*;
 import com.trabalhaki.backend.dto.job.JobResponse;
 import com.trabalhaki.backend.dto.match.CompatibilityResult;
 import com.trabalhaki.backend.dto.match.MatchResponse;
+import com.trabalhaki.backend.exception.BusinessRuleException;
 import com.trabalhaki.backend.exception.ResourceNotFoundException;
 import com.trabalhaki.backend.exception.UnauthorizedException;
 import com.trabalhaki.backend.repository.*;
@@ -27,6 +29,7 @@ public class MatchService {
 
     private final JobMatchRepository jobMatchRepository;
     private final ConversationRepository conversationRepository;
+    private final ChatMessageRepository chatMessageRepository;
     private final SelectionProcessRepository selectionProcessRepository;
     private final SelectionProcessHistoryRepository selectionProcessHistoryRepository;
     private final UserRepository userRepository;
@@ -124,6 +127,57 @@ public class MatchService {
         return mapToResponse(match);
     }
 
+    @Transactional
+    public void deleteClosedMatch(String userEmail, Long matchId) {
+        User user = userRepository.findByEmail(userEmail)
+                .orElseThrow(() -> new ResourceNotFoundException("Usuário não encontrado"));
+
+        JobMatch match = jobMatchRepository.findById(matchId)
+                .orElseThrow(() -> new ResourceNotFoundException("Match não encontrado com ID: " + matchId));
+
+        validateAccess(user, match);
+
+        ProcessStatus processStatus = selectionProcessRepository.findByMatch(match)
+                .map(SelectionProcess::getStatus)
+                .orElse(ProcessStatus.MATCHED);
+
+        if (!isConversationClosed(match, processStatus)) {
+            throw new BusinessRuleException(
+                    "Apenas conversas encerradas (vaga encerrada ou processo finalizado) podem ser excluídas."
+            );
+        }
+
+        conversationRepository.findByMatch(match).ifPresent(conv -> {
+            List<ChatMessage> messages = chatMessageRepository.findByConversationOrderByCreatedAtAsc(conv);
+            if (!messages.isEmpty()) {
+                chatMessageRepository.deleteAll(messages);
+            }
+            conversationRepository.delete(conv);
+        });
+
+        selectionProcessRepository.findByMatch(match).ifPresent(process -> {
+            List<SelectionProcessHistory> histories =
+                    selectionProcessHistoryRepository.findBySelectionProcessOrderByChangedAtAsc(process);
+            if (!histories.isEmpty()) {
+                selectionProcessHistoryRepository.deleteAll(histories);
+            }
+            selectionProcessRepository.delete(process);
+        });
+
+        jobMatchRepository.delete(match);
+        jobMatchRepository.flush();
+        log.info("Closed match/conversation #{} deleted by user #{}", matchId, user.getId());
+    }
+
+    public boolean isConversationClosed(JobMatch match, ProcessStatus processStatus) {
+        if (match.getJob() != null && match.getJob().getStatus() == JobStatus.CLOSED) {
+            return true;
+        }
+        return processStatus == ProcessStatus.REJECTED
+                || processStatus == ProcessStatus.WITHDRAWN
+                || processStatus == ProcessStatus.APPROVED;
+    }
+
     private void validateAccess(User user, JobMatch match) {
         if (user.getRole() == Role.CANDIDATE) {
             if (!match.getCandidate().getUser().getId().equals(user.getId())) {
@@ -182,6 +236,8 @@ public class MatchService {
         ProcessStatus processStatus = selectionProcessRepository.findByMatch(match)
                 .map(SelectionProcess::getStatus)
                 .orElse(ProcessStatus.MATCHED);
+        JobStatus jobStatus = match.getJob() != null ? match.getJob().getStatus() : JobStatus.CLOSED;
+        boolean conversationClosed = isConversationClosed(match, processStatus);
 
         return new MatchResponse(
                 match.getId(),
@@ -197,7 +253,9 @@ public class MatchService {
                 match.getCreatedAt(),
                 match.getJobSnapshotJson(),
                 match.getCandidateSnapshotJson(),
-                processStatus
+                processStatus,
+                jobStatus,
+                conversationClosed
         );
     }
 }

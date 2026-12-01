@@ -1,6 +1,7 @@
 package com.trabalhaki.backend.service;
 
 import com.trabalhaki.backend.domain.enums.CompanyRole;
+import com.trabalhaki.backend.domain.enums.PlanType;
 import com.trabalhaki.backend.domain.enums.Role;
 import com.trabalhaki.backend.domain.model.Company;
 import com.trabalhaki.backend.domain.model.User;
@@ -105,6 +106,13 @@ public class CompanyService {
     public CompanyMemberResponse addMember(String adminEmail, AddCompanyMemberRequest request) {
         User adminUser = getCompanyUser(adminEmail);
         requireAdmin(adminUser);
+
+        Company company = getCompanyEntity(adminUser.getCompanyId());
+        if (company.getPlanType() != PlanType.PREMIUM) {
+            throw new BusinessRuleException(
+                    "A criação de perfis adicionais de recrutadores ou administradores na equipe está disponível apenas no plano Premium."
+            );
+        }
 
         String email = request.email().toLowerCase().trim();
         if (userRepository.existsByEmail(email)) {

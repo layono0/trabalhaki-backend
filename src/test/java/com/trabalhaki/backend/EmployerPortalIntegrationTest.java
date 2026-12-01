@@ -12,8 +12,10 @@ import com.trabalhaki.backend.dto.chat.SendMessageRequest;
 import com.trabalhaki.backend.dto.job.CreateJobRequest;
 import com.trabalhaki.backend.dto.job.JobSkillRequest;
 import com.trabalhaki.backend.dto.process.AdvanceProcessRequest;
+import com.trabalhaki.backend.domain.enums.CompanyRole;
 import com.trabalhaki.backend.domain.enums.ProcessStatus;
 import com.trabalhaki.backend.domain.enums.SkillType;
+import com.trabalhaki.backend.dto.company.AddCompanyMemberRequest;
 import com.trabalhaki.backend.repository.JobRepository;
 import com.trabalhaki.backend.service.AuthService;
 import com.trabalhaki.backend.service.JobService;
@@ -249,5 +251,44 @@ class EmployerPortalIntegrationTest {
         String logoUrl = objectMapper.readTree(responseJson).get("logoUrl").asText();
         mockMvc.perform(get(logoUrl))
                 .andExpect(status().isOk());
+    }
+
+    @Test
+    void shouldBlockAddingRecruitersOnFreePlanAndAllowOnPremiumTechCorp() throws Exception {
+        // 1. New company starts on FREE plan and MUST NOT be allowed to add recruiters
+        authService.registerCompany(new RegisterCompanyRequest(
+                "admin.free@empresa.com",
+                "senha123",
+                "Empresa Gratuita LTDA",
+                "11.222.333/0001-81"
+        ));
+        String freeCompanyToken = loginAndGetToken("admin.free@empresa.com", "senha123");
+
+        mockMvc.perform(post("/api/v1/companies/members")
+                        .header("Authorization", "Bearer " + freeCompanyToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                new AddCompanyMemberRequest("rec.free@empresa.com", "senha123", CompanyRole.RECRUITER)
+                        )))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message", containsString("Premium")));
+
+        // 2. Tech Corp Brasil has PREMIUM privilege and CAN add recruiters
+        String techCorpToken = loginAndGetToken("empresa@trabalhaki.com", "123456");
+
+        mockMvc.perform(get("/api/v1/companies/me")
+                        .header("Authorization", "Bearer " + techCorpToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.planType").value("PREMIUM"));
+
+        mockMvc.perform(post("/api/v1/companies/members")
+                        .header("Authorization", "Bearer " + techCorpToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                new AddCompanyMemberRequest("recrutador.premium@techcorp.com", "senha123", CompanyRole.RECRUITER)
+                        )))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.email").value("recrutador.premium@techcorp.com"))
+                .andExpect(jsonPath("$.companyRole").value("RECRUITER"));
     }
 }

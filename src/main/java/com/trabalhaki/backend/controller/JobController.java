@@ -78,6 +78,16 @@ public class JobController {
         return ResponseEntity.ok(jobService.closeJob(userDetails.getUsername(), id));
     }
 
+    @DeleteMapping("/{id}")
+    @PreAuthorize("hasRole('COMPANY')")
+    @Operation(summary = "Excluir permanentemente uma vaga já encerrada")
+    public ResponseEntity<Void> deleteClosedJob(
+            @AuthenticationPrincipal UserDetails userDetails,
+            @PathVariable Long id) {
+        jobService.deleteClosedJob(userDetails.getUsername(), id);
+        return ResponseEntity.noContent().build();
+    }
+
     @GetMapping("/{id}/applicants")
     @PreAuthorize("hasRole('COMPANY')")
     @Operation(summary = "Listar candidatos que curtiram esta vaga e aguardam avaliação no swipe da empresa")

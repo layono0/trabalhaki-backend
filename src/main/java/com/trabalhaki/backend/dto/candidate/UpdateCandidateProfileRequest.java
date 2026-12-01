@@ -1,5 +1,6 @@
 package com.trabalhaki.backend.dto.candidate;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.trabalhaki.backend.domain.enums.WorkModality;
 import com.trabalhaki.backend.validation.NoProfanity;
 import jakarta.validation.constraints.DecimalMin;
@@ -10,6 +11,7 @@ import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
 import java.util.List;
 
+@JsonIgnoreProperties(ignoreUnknown = true)
 public record UpdateCandidateProfileRequest(
 
         @Size(max = 150)
